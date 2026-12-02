@@ -1,0 +1,28 @@
+{
+  "standards": "Sourcewiz/wiz-agent-standards",
+  "version": "0.25.0",
+  "teams": [],
+  "areas": {},
+  "mode": "advisory",
+  "lint": {},
+  "skills": {
+    "code-review-and-quality": "company",
+    "deploy-a-service": "company",
+    "design-docs": "company",
+    "log-skill-feedback": "company",
+    "owning-quality": "company",
+    "plan-before-code": "company",
+    "postgres-database-migration": "company",
+    "pr-writer": "company",
+    "react-best-practices": "company",
+    "search-company-code": "company",
+    "wizcommerce-engineering": "company",
+    "writing-style": "company"
+  },
+  "skill_mirrors": [
+    ".claude/skills",
+    ".kiro/skills",
+    ".github/skills"
+  ],
+  "checker_sha": "37ea439c9a81"
+}

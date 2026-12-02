@@ -1,0 +1,109 @@
+# wiz-agent-standards:managed (sync replaces this file; delete this line to keep your own copy)
+# Checks every PR against the WizCommerce agent rules.
+#   lint:   rule checks on the diff (secrets, debug leftovers, schema, dependencies,
+#           shared code, measured claims). Uses the checker vendored in .agents/wiz,
+#           so it needs no token.
+#   verify: the standards files are present, unedited and current.
+#   tests:  the test gate. Runs the suite on the PR and on the code before it, and checks
+#           that nothing regressed, new tests pass, the changed tests fail without the
+#           change, and the tests run enough of the changed lines. Needs `tests` in
+#           .agent-standards.json; agent PRs (branches agent/*) are always held to it.
+# Mode (advisory or blocking) comes from .agent-standards.json. Advisory prints
+# warnings only; switch to blocking after the trial period.
+name: agent-standards
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    if: github.event_name == 'pull_request'
+    runs-on:
+      group: sourcewiz-azure-actions
+      labels: sourcewiz-azure
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lint the diff against the agent rules
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          # People in the standards pilot (.agent-standards.json) get every rule as a hard stop.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # Reads the docs repo to check that a linked design doc is merged (R11). Optional:
+          # without it the check warns that it couldn't verify, and never blocks on that.
+          DOCS_REPO_TOKEN: ${{ secrets.DOCS_REPO_TOKEN || secrets.PRIVATE_DEPS_TOKEN }}
+        run: node .agents/wiz/wiz-check.mjs lint --base "origin/${{ github.base_ref }}"
+
+  tests:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    runs-on:
+      group: sourcewiz-azure-actions
+      labels: sourcewiz-azure
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the test setup
+        id: tests
+        run: |
+          node -e 'const t=require("./.agent-standards.json").tests||{};console.log("python="+(t.python||""));console.log("setup="+(t.setup||""))' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.tests.outputs.python != ''
+        with:
+          python-version: ${{ steps.tests.outputs.python }}
+      - name: Install test dependencies
+        if: steps.tests.outputs.setup != ''
+        env:
+          PRIVATE_DEPS_TOKEN: ${{ secrets.PRIVATE_DEPS_TOKEN }}
+          SETUP: ${{ steps.tests.outputs.setup }}
+        run: bash -c "$SETUP"
+      - name: Test gate
+        run: node .agents/wiz/wiz-check.mjs test-gate --base "origin/${{ github.base_ref }}" ${{ startsWith(github.head_ref, 'agent/') && '--strict' || '' }}
+
+  verify:
+    runs-on:
+      group: sourcewiz-azure-actions
+      labels: sourcewiz-azure
+    timeout-minutes: 5
+    env:
+      HAS_TOKEN: ${{ secrets.AGENT_STANDARDS_READ_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out the standards repo
+        id: standards
+        if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: "Sourcewiz/wiz-agent-standards"
+          token: ${{ secrets.AGENT_STANDARDS_READ_TOKEN }}
+          path: .wiz-agent-standards
+      - name: Verify agent standards
+        run: |
+          if [ -d .wiz-agent-standards ]; then
+            node .wiz-agent-standards/tools/wiz-agents.mjs verify . --standards .wiz-agent-standards
+          else
+            echo "::warning::agent standards: AGENT_STANDARDS_READ_TOKEN is not set, so only local files are checked"
+            node .agents/wiz/wiz-check.mjs verify-local
+          fi

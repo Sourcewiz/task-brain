@@ -1,0 +1,3 @@
+No LICENSE file in repo root at commit 5a37a6329fbad3666c3207392a6a7c0110e92efb.
+README.md states: "## License\n\nMIT". The skill SKILL.md frontmatter states "license: MIT", author vercel.
+Source: https://github.com/vercel-labs/agent-skills

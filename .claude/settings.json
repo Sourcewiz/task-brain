@@ -1,0 +1,37 @@
+{
+  "extraKnownMarketplaces": {
+    "wiz-agent-standards": {
+      "source": {
+        "source": "github",
+        "repo": "Sourcewiz/wiz-agent-standards"
+      },
+      "autoUpdate": true
+    }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/wiz/wiz-check.mjs\" guard",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/wiz/wiz-check.mjs\" session-start",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
